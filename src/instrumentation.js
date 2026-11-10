@@ -10,5 +10,20 @@ export async function register() {
 
     const { startModelCatalogSync } = await import("@/lib/modelCatalog/sync.js");
     startModelCatalogSync();
+
+    // The root layout's bootstrap is prerendered at build time in production, so it
+    // never starts the auto-ping scheduler; without this, a restart left pings off
+    // until someone re-saved the auto-ping settings.
+    const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build"
+      || process.env.NEXT_PHASE === "phase-export";
+    if (!isBuildPhase) {
+      try {
+        const { getSettings } = await import("@/lib/localDb");
+        const { configureQuotaAutoPing } = await import("@/shared/services/quotaAutoPing");
+        configureQuotaAutoPing(await getSettings());
+      } catch (e) {
+        console.warn("[AutoPing] startup failed:", e?.message || e);
+      }
+    }
   }
 }
